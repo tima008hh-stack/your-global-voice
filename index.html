@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TTD Global Speaker</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        body { background: #0f0f0f; color: #00ff00; font-family: 'Courier New', monospace; text-align: center; padding: 20px; }
+        .container { border: 2px solid #00ff00; padding: 30px; display: inline-block; border-radius: 15px; box-shadow: 0 0 20px #00ff00; }
+        button { padding: 15px 25px; font-size: 18px; cursor: pointer; border: 2px solid #00ff00; background: transparent; color: #00ff00; margin: 10px; text-transform: uppercase; font-weight: bold; }
+        button:hover { background: #00ff00; color: black; }
+        #status { margin-top: 20px; font-size: 1.2em; color: #ff00ff; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>[ TTD PROJECT: VOICE ]</h1>
+        <p>Трансляция крика по всему миру</p>
+
+        <div id="setup">
+            <button onclick="initAdmin()">Я АДМИН (Колонка тут)</button>
+            <button onclick="initUser()">Я ЧЕЛОВЕК (Хочу кричать)</button>
+        </div>
+
+        <div id="status">Выберите роль для запуска...</div>
+    </div>
+
+    <audio id="remoteAudio" autoplay></audio>
+
+    <script>
+        let peer;
+        const statusDiv = document.getElementById('status');
+        const remoteAudio = document.getElementById('remoteAudio');
+
+        // ВАЖНО: Это твой секретный адрес. 
+        // Если хочешь, чтобы никто другой не подключился, измени эти цифры на свои.
+        const MY_SECRET_ID = "ttd-speaker-777-unique"; 
+
+        // --- ЛОГИКА АДМИНА ---
+        function initAdmin() {
+            peer = new Peer(MY_SECRET_ID);
+            statusDiv.innerText = "Запуск системы приема...";
+
+            peer.on('open', (id) => {
+                statusDiv.innerText = "СИСТЕМА ОНЛАЙН. Подключи колонку к этому устройству.";
+            });
+
+            peer.on('call', (call) => {
+                statusDiv.innerText = "КТО-ТО КРИЧИТ В ТВОЮ КОЛОНКУ! 🔊";
+                call.answer(); // Принимаем звонок
+                
+                call.on('stream', (stream) => {
+                    remoteAudio.srcObject = stream;
+                    remoteAudio.play();
+                });
+            });
+
+            peer.on('error', (err) => {
+                if(err.type === 'unavailable-id') {
+                    alert("Ошибка: Этот ID уже занят! Возможно, ты уже открыл вкладку админа в другом окне.");
+                }
+            });
+        }
+
+        // --- ЛОГИКА ЧЕЛОВЕКА ---
+        function initUser() {
+            statusDiv.innerText = "Запрашиваю доступ к микрофону...";
+
+            navigator.mediaDevices.getUserMedia({ audio: true })
+                .then((stream) => {
+                    peer = new Peer(); // Создаем временный ID для кричащего
+                    
+                    peer.on('open', () => {
+                        statusDiv.innerText = "Соединение с колонкой...";
+                        const call = peer.call(MY_SECRET_ID, stream);
+                        
+                        if (call) {
+                            statusDiv.innerText = "ТЫ В ЭФИРЕ! ОРИ ПРЯМО СЕЙЧАС! 🎤";
+                        }
+                    });
+                })
+                .catch((err) => {
+                    statusDiv.innerText = "ОШИБКА: Нужен доступ к микрофону!";
+                    console.error(err);
+                });
+        }
+    </script>
+</body>
+</html>
